@@ -10,41 +10,63 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import ru.klimtrofimov.vkeducationstarter.domain.repository.AppDetailsRepository
 import ru.klimtrofimov.vkeducationstarter.domain.repository.AppsRepository
 
 @HiltViewModel
 class AppDetailsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: AppsRepository,
+    private val detailsRepository: AppDetailsRepository,
 ) : ViewModel() {
     private val appId: String = checkNotNull(savedStateHandle["appId"])
     private val _state = MutableStateFlow<AppDetailsState>(AppDetailsState.Loading)
     val state = _state.asStateFlow()
     private var installJob: Job? = null
+    private var observeJob: Job? = null
 
     init {
-        loadApp()
+        observeAppDetails()
     }
 
     fun onRetryClick() {
-        if (_state.value is AppDetailsState.Error) loadApp()
+        if (_state.value is AppDetailsState.Error) observeAppDetails()
     }
 
-    private fun loadApp() {
+    private fun observeAppDetails() {
+        observeJob?.cancel()
         _state.value = AppDetailsState.Loading
-        viewModelScope.launch {
+        observeJob = viewModelScope.launch {
             try {
-                val apps = repository.getCachedApps().ifEmpty { repository.getApps() }
-                _state.value = AppDetailsState.Content(
-                    appDetails = repository.getAppDetails(appId),
-                    showcaseApps = apps.take(9),
-                )
+                val showcase = repository.getCachedApps().ifEmpty { repository.getApps() }.take(9)
+                detailsRepository.observeAppDetails(appId)
+                    .catch { _state.value = AppDetailsState.Error }
+                    .collect { appDetails ->
+                        // Обновляем только данные из БД: прогресс установки и раскрытие описания сохраняются.
+                        _state.update { current ->
+                            if (current is AppDetailsState.Content) current.copy(appDetails = appDetails)
+                            else AppDetailsState.Content(appDetails = appDetails, showcaseApps = showcase)
+                        }
+                    }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 _state.value = AppDetailsState.Error
+            }
+        }
+    }
+
+    fun toggleWishlist() {
+        viewModelScope.launch {
+            try {
+                detailsRepository.toggleWishlist(appId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Состояние не меняется: иконка обновляется только из БД через Flow.
             }
         }
     }
@@ -65,7 +87,6 @@ class AppDetailsViewModel @Inject constructor(
                 updateInstallState(InstallState.NotInstalled)
             }
             InstallState.NotInstalled -> {
-                // До launch: повторный быстрый клик уже видит Installing и отменяет Job.
                 updateInstallState(InstallState.Installing(0))
                 installJob = viewModelScope.launch {
                     emulateInstall()

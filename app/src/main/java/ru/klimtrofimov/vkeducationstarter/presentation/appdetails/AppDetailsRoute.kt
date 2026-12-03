@@ -31,6 +31,7 @@ fun AppDetailsRoute(
         AppDetailsScreen(
             content = content,
             onInstallClick = viewModel::onInstallClick,
+            onWishlistClick = viewModel::toggleWishlist,
             onReadMoreClick = viewModel::onReadMoreClick,
             onBackClick = onBackClick,
             onShowcaseAppClick = onShowcaseAppClick,

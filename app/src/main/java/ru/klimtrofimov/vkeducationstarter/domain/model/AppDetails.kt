@@ -12,4 +12,5 @@ data class AppDetails(
     val description: String,
     val iconUrl: String? = null,
     val screenshotUrls: List<String> = emptyList(),
+    val isInWishlist: Boolean = false,
 )

@@ -14,6 +14,7 @@ import ru.klimtrofimov.vkeducationstarter.presentation.apps.Showcase
 fun AppDetailsScreen(
     content: AppDetailsState.Content,
     onInstallClick: () -> Unit,
+    onWishlistClick: () -> Unit,
     onReadMoreClick: () -> Unit,
     onBackClick: () -> Unit,
     onShowcaseAppClick: () -> Unit,
@@ -34,6 +35,7 @@ fun AppDetailsScreen(
                 }
                 context.startActivity(Intent.createChooser(intent, "Поделиться через…"))
             },
+            onWishlistClick = onWishlistClick,
             onInstallClick = onInstallClick,
             onReadMoreClick = onReadMoreClick,
             onDeveloperClick = underDevelopment,

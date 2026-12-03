@@ -17,5 +17,7 @@ sealed interface AppDetailsState {
         val descriptionCollapsed: Boolean = true,
         val showcaseApps: List<AppInfo> = emptyList(),
         val installState: InstallState = InstallState.NotInstalled,
-    ) : AppDetailsState
+    ) : AppDetailsState {
+        val isInWishlist: Boolean get() = appDetails.isInWishlist
+    }
 }
